@@ -345,7 +345,7 @@ function renderKPIs(stats) {
     return `
       <div class="kpi-card ${key}">
         <div class="kpi-label">${escapeHtml(t.name)}</div>
-        <div class="kpi-value">${t.goals} Golos</div>
+        <div class="kpi-value" style="color:var(--${key})">${t.goals} Golos</div>
         <div class="kpi-sub">${formatEuro(t.perPerson)} / pessoa (${t.totalFixtures} jogo(s))</div>
       </div>
     `;
