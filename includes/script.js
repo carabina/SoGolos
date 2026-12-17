@@ -9,8 +9,8 @@ const AUTH = {
 const STORAGE_KEY = "golosAppData_v3";
 const IOS_BANNER_DISMISS_KEY = "so_golos_ios_banner_dismissed";
 
-const NORMAL_GOAL_RATE = 0.50; // 0,50 € por golo nos jogos normais
-const DERBY_GOAL_RATE = 1.00;  // 1,00 € por golo nos jogos entre FC Porto, Sporting CP e SL Benfica
+const NORMAL_GOAL_RATE = 0.50;
+const DERBY_GOAL_RATE = 1.00;
 const BIG_THREE_KEYWORDS = ["porto", "sporting", "benfica"];
 
 const PARTICIPANTS = [
@@ -230,6 +230,16 @@ function formatEuro(val) {
   return `${val.toFixed(2).replace(".", ",")} €`;
 }
 
+function parseLocalizedDecimal(rawVal) {
+  if (typeof rawVal === "number") return rawVal;
+  const normalized = String(rawVal ?? "")
+    .trim()
+    .replace(/\s+/g, "")
+    .replace(",", ".");
+  const parsed = parseFloat(normalized);
+  return Number.isFinite(parsed) ? parsed : NaN;
+}
+
 function escapeHtml(str) {
   return String(str ?? "")
     .replace(/&/g, "&amp;")
@@ -279,7 +289,7 @@ const uiFeedback = (() => {
   function animate(el, className) {
     if (!el) return;
     el.classList.remove(className);
-    void el.offsetWidth; // Force reflow to restart animation cleanly
+    void el.offsetWidth;
     el.classList.add(className);
   }
 
@@ -697,17 +707,17 @@ function renderAll() {
   };
 
   Object.values(views).forEach((el) => {
-    if (el) el.style.display = "none";
+    if (el) el.hidden = true;
   });
 
   if (state.currentTab === "resumo") {
-    views.resumo.style.display = "block";
+    views.resumo.hidden = false;
     renderSummary(stats);
   } else if (state.currentTab === "despesas") {
-    views.despesas.style.display = "block";
+    views.despesas.hidden = false;
     renderExpenses(stats);
   } else {
-    views.team.style.display = "block";
+    views.team.hidden = false;
     renderTeam(state.currentTab);
   }
 }
@@ -856,7 +866,7 @@ function initAuth() {
 // ==========================================
 function restartActivePanelAnimation(slideClass = "") {
   document.querySelectorAll(".panel").forEach((panel) => {
-    if (panel.style.display !== "none") {
+    if (!panel.hidden) {
       panel.classList.remove("slide-from-right", "slide-from-left");
       panel.style.animation = "none";
       void panel.offsetHeight;
@@ -1034,16 +1044,44 @@ function initFiltersAndForms() {
     uiFeedback.showToast("Jogo adicionado com sucesso", "⚽");
   });
 
+  // Sanitize Expense Amount input in real time (allows digits + single comma/dot + up to 2 decimals)
+  const eValorInput = document.getElementById("eValor");
+  eValorInput.addEventListener("input", () => {
+    let clean = eValorInput.value.replace(/[^0-9.,]/g, "");
+    const firstSepIndex = clean.search(/[.,]/);
+    if (firstSepIndex !== -1) {
+      const sepChar = clean[firstSepIndex];
+      const intPart = clean.slice(0, firstSepIndex);
+      const decPart = clean
+        .slice(firstSepIndex + 1)
+        .replace(/[.,]/g, "")
+        .slice(0, 2);
+      clean = `${intPart}${sepChar}${decPart}`;
+    }
+    if (eValorInput.value !== clean) {
+      eValorInput.value = clean;
+    }
+  });
+
   // Add Expense Form
   document.getElementById("addExpenseForm").addEventListener("submit", (e) => {
     e.preventDefault();
     if (!state.isUnlocked) return;
 
+    const valor = parseLocalizedDecimal(eValorInput.value);
+    if (!Number.isFinite(valor) || valor <= 0) {
+      uiFeedback.haptic("error");
+      uiFeedback.animate(eValorInput, "ios-shake");
+      uiFeedback.showToast("Introduza um valor válido superior a 0,00 €", "⚠️");
+      eValorInput.focus();
+      return;
+    }
+
     state.data.expenses.push({
       id: Date.now(),
       data: document.getElementById("eData").value,
       descricao: document.getElementById("eDescricao").value.trim(),
-      valor: parseFloat(document.getElementById("eValor").value),
+      valor: Math.round(valor * 100) / 100,
       notas: document.getElementById("eNotas").value.trim()
     });
 
@@ -1170,11 +1208,13 @@ function initIosInstallBanner() {
 
   if (isIOSDevice() && isSafari && !isStandalone && !isDismissed) {
     setTimeout(() => {
+      banner.hidden = false;
       banner.style.display = "flex";
     }, 1500);
   }
 
   closeBtn.addEventListener("click", () => {
+    banner.hidden = true;
     banner.style.display = "none";
     localStorage.setItem(IOS_BANNER_DISMISS_KEY, "true");
   });
