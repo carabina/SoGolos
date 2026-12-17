@@ -232,11 +232,20 @@ function formatEuro(val) {
 
 function parseLocalizedDecimal(rawVal) {
   if (typeof rawVal === "number") return rawVal;
-  const normalized = String(rawVal ?? "")
+  // Normalize all comma/decimal-like characters (ASCII comma, Arabic comma, fullwidth comma, middle dot, etc.) to "."
+  let str = String(rawVal ?? "")
     .trim()
-    .replace(/\s+/g, "")
-    .replace(",", ".");
-  const parsed = parseFloat(normalized);
+    .replace(/[\s€]/g, "")
+    .replace(/[,،٫，·]/g, ".");
+
+  // Handle thousand separators if multiple dots exist (e.g., "1.113.95" -> "1113.95")
+  const parts = str.split(".");
+  if (parts.length > 2) {
+    const dec = parts.pop();
+    str = `${parts.join("")}.${dec}`;
+  }
+
+  const parsed = parseFloat(str);
   return Number.isFinite(parsed) ? parsed : NaN;
 }
 
@@ -687,7 +696,7 @@ function renderExpenses(stats) {
     <tbody>
       ${rows}
       <tr style="background:#f8fafc;font-weight:700;">
-        <td colspan="2" style="text-align:right;">Total € Gastos:</td>
+        <td colspan="2" style="text-align:left;">Total € Gastos:</td>
         <td style="color:var(--danger);">− ${formatEuro(stats.totalExpensesEur)}</td>
         <td></td>
         <td class="edit-only"></td>
@@ -1044,10 +1053,18 @@ function initFiltersAndForms() {
     uiFeedback.showToast("Jogo adicionado com sucesso", "⚽");
   });
 
-  // Sanitize Expense Amount input in real time (allows digits + single comma/dot + up to 2 decimals)
+  // Ensure Expense Amount input works smoothly with iOS comma/decimal keyboards
   const eValorInput = document.getElementById("eValor");
+  if (eValorInput.type === "number") {
+    eValorInput.type = "text";
+  }
+  eValorInput.setAttribute("inputmode", "decimal");
+  eValorInput.removeAttribute("pattern");
+
   eValorInput.addEventListener("input", () => {
-    let clean = eValorInput.value.replace(/[^0-9.,]/g, "");
+    let clean = eValorInput.value
+      .replace(/[,،٫，·]/g, ",")
+      .replace(/[^0-9.,]/g, "");
     const firstSepIndex = clean.search(/[.,]/);
     if (firstSepIndex !== -1) {
       const sepChar = clean[firstSepIndex];
