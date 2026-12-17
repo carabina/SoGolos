@@ -306,7 +306,7 @@
     });
 
     // ==========================================
-    // CALCULATIONS & RENDERING
+    // CALCULATIONS & RENDERING - <td><strong>${stats.totalGoalsAll}</strong></td>
     // ==========================================
     function calculateStats() {
       let totalGoalsAll = 0;
@@ -461,7 +461,7 @@
             <td>${formatEuro(u.sporting)}</td>
             <td>${formatEuro(u.benfica)}</td>
             <td><strong>${formatEuro(totalUser)}</strong></td>
-            <td><strong>${stats.totalGoalsAll}</strong></td>
+            <td><strong>|</strong></td>
             <td style="color:var(--success);font-weight:700">${formatEuro(u.paid)}</td>
             <td style="color:${hasPending ? 'var(--danger)' : 'var(--muted)'};font-weight:700">${formatEuro(u.pending)}</td>
           </tr>
@@ -476,7 +476,7 @@
             <th>Sporting CP</th>
             <th>SL Benfica</th>
             <th>Total Acumulado</th>
-            <th>Total Golos</th>
+            <th>|</th>
             <th>Total Pago</th>
             <th>Em Falta</th>
           </tr>
