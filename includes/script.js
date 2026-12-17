@@ -1015,31 +1015,114 @@ document.querySelectorAll('.tab-btn').forEach((btn) => {
   updateNetworkUI();
 })();
 
-(function initIosKeyboardDismissal() {
-  // 1. Dismiss keyboard when any form is submitted (Login, Add Match, Add Expense)
+(function initIosKeyboardDismissalWithHaptics() {
+  // 1. Native iOS Taptic Engine helper (uses iOS 17.4+ switch haptic + Android/Web fallback)
+  function triggerNativeHaptic(pattern = 'light') {
+    try {
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+      if (isIOS) {
+        const label = document.createElement('label');
+        label.style.cssText = 'position:fixed;top:-100px;left:-100px;opacity:0;pointer-events:none;';
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.setAttribute('switch', '');
+        label.appendChild(checkbox);
+        document.body.appendChild(label);
+
+        // Clicking the label fires a real system Taptic Engine pulse on iOS
+        label.click();
+        if (pattern === 'error') {
+          setTimeout(() => label.click(), 65);
+          setTimeout(() => label.click(), 130);
+        } else if (pattern === 'success') {
+          setTimeout(() => label.click(), 80);
+        }
+
+        setTimeout(() => label.remove(), 250);
+      } else if (navigator.vibrate) {
+        navigator.vibrate(pattern === 'error' ? [30, 45, 30] : 15);
+      }
+    } catch (_) {
+      // Fail silently on unsupported browsers
+    }
+  }
+
+  // Expose globally so steppers or payment chips can also trigger haptics
+  window.triggerNativeHaptic = triggerNativeHaptic;
+
+  // 2. Dismiss iOS keyboard + fire tactile haptic on Login & Add-Goal form submissions
   document.addEventListener('submit', (e) => {
+    const form = e.target;
+    if (!form) return;
+
     const active = document.activeElement;
+    const hadKeyboardOpen = active && /^(INPUT|SELECT|TEXTAREA)$/.test(active.tagName);
+
+    // Blur active field and all form inputs to dismiss the iOS virtual keyboard immediately
     if (active && typeof active.blur === 'function') {
       active.blur();
     }
+    form.querySelectorAll('input, select, textarea').forEach((el) => el.blur());
 
-    // Also blur all inputs inside the submitted form as a fallback
-    if (e.target && e.target.querySelectorAll) {
-      e.target.querySelectorAll('input, select, textarea').forEach((el) => el.blur());
+    // Trigger appropriate haptic pulse for Login (#authForm) and Add-Goal (#addMatchForm)
+    if (form.id === 'authForm') {
+      setTimeout(() => {
+        triggerNativeHaptic(isUnlocked ? 'success' : 'error');
+      }, 10);
+    } else if (form.id === 'addMatchForm' || form.id === 'addExpenseForm') {
+      triggerNativeHaptic('success');
+    } else if (hadKeyboardOpen) {
+      triggerNativeHaptic('light');
     }
   }, true);
 
-  // 2. Dismiss keyboard when pressing "Enter / Go / Search" inside the Adversário filter input
+  // 3. Dismiss keyboard + light haptic when pressing Enter on the Adversário search filter
   const searchInput = document.getElementById('filterSearch');
   if (searchInput) {
     searchInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
         searchInput.blur();
+        triggerNativeHaptic('light');
       }
     });
   }
 })();
+
+(function initSteppersAndChipsHaptics() {
+  function pulsePop(el) {
+    if (!el) return;
+    el.classList.remove('ios-pop');
+    void el.offsetWidth; // Force reflow to replay animation
+    el.classList.add('ios-pop');
+  }
+
+  document.addEventListener('click', (e) => {
+    if (!isUnlocked) return;
+
+    const stepBtn = e.target.closest('.step-btn');
+    if (stepBtn) {
+      if (typeof window.triggerNativeHaptic === 'function') {
+        window.triggerNativeHaptic('light');
+      }
+      pulsePop(stepBtn.closest('.goal-cell'));
+      return;
+    }
+
+    const payChip = e.target.closest('.pay-chip');
+    if (payChip) {
+      // Check current state before togglePayment flips it
+      const wasPaid = payChip.classList.contains('paid');
+      if (typeof window.triggerNativeHaptic === 'function') {
+        window.triggerNativeHaptic(wasPaid ? 'light' : 'success');
+      }
+      pulsePop(payChip);
+    }
+  });
+})();
+
 
 (function initIosEnterKeyFocusProgression() {
   document.addEventListener('keydown', (e) => {
