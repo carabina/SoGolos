@@ -6,7 +6,7 @@ const AUTH = {
   pass: "1234"
 };
 
-const STORAGE_KEY = "golosAppData_v3";
+const STORAGE_KEY = "golosAppData_v4";
 const IOS_BANNER_DISMISS_KEY = "so_golos_ios_banner_dismissed";
 
 const NORMAL_GOAL_RATE = 0.50;
@@ -49,68 +49,8 @@ const SVG_LOCKED = '<path d="M12 1a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2
 const SVG_UNLOCKED = '<path d="M17 9V6a5 5 0 0 0-9.9-1 .999.999 0 1 0 1.98.28A3 3 0 0 1 15 6v3H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2h-1zm-5 4a2 2 0 0 1 1 3.732V18a1 1 0 1 1-2 0v-1.268A2 2 0 0 1 12 13z"/>';
 
 // ==========================================
-// 2. FIXTURE DATA & BUILDERS
+// 2. HELPERS & DEFAULT EMPTY DATA
 // ==========================================
-const PORTO_17 = [
-  { local: "Casa", adversario: "FC Alverca" },
-  { local: "Fora", adversario: "Rio Ave FC" },
-  { local: "Casa", adversario: "FC Arouca" },
-  { local: "Fora", adversario: "Académico de Viseu" },
-  { local: "Casa", adversario: "Moreirense FC" },
-  { local: "Fora", adversario: "Casa Pia AC" },
-  { local: "Casa", adversario: "SL Benfica" },
-  { local: "Fora", adversario: "CS Marítimo" },
-  { local: "Casa", adversario: "Gil Vicente FC" },
-  { local: "Fora", adversario: "GD Estoril Praia" },
-  { local: "Casa", adversario: "Sporting CP" },
-  { local: "Fora", adversario: "CD Santa Clara" },
-  { local: "Casa", adversario: "Estrela da Amadora" },
-  { local: "Fora", adversario: "FC Famalicão" },
-  { local: "Casa", adversario: "CD Nacional" },
-  { local: "Fora", adversario: "SC Braga" },
-  { local: "Casa", adversario: "Vitória SC" }
-];
-
-const SPORTING_17 = [
-  { local: "Casa", adversario: "Estrela da Amadora" },
-  { local: "Fora", adversario: "Vitória SC" },
-  { local: "Casa", adversario: "FC Alverca" },
-  { local: "Fora", adversario: "Rio Ave FC" },
-  { local: "Casa", adversario: "CD Nacional" },
-  { local: "Fora", adversario: "FC Famalicão" },
-  { local: "Casa", adversario: "FC Arouca" },
-  { local: "Fora", adversario: "SC Braga" },
-  { local: "Casa", adversario: "Académico de Viseu" },
-  { local: "Fora", adversario: "Casa Pia AC" },
-  { local: "Fora", adversario: "FC Porto" },
-  { local: "Casa", adversario: "Moreirense FC" },
-  { local: "Fora", adversario: "CS Marítimo" },
-  { local: "Casa", adversario: "Gil Vicente FC" },
-  { local: "Fora", adversario: "GD Estoril Praia" },
-  { local: "Casa", adversario: "SL Benfica" },
-  { local: "Fora", adversario: "CD Santa Clara" }
-];
-
-const BENFICA_17 = [
-  { local: "Casa", adversario: "Académico de Viseu" },
-  { local: "Fora", adversario: "Casa Pia AC" },
-  { local: "Casa", adversario: "Moreirense FC" },
-  { local: "Fora", adversario: "GD Estoril Praia" },
-  { local: "Casa", adversario: "CS Marítimo" },
-  { local: "Fora", adversario: "Gil Vicente FC" },
-  { local: "Fora", adversario: "FC Porto" },
-  { local: "Casa", adversario: "Vitória SC" },
-  { local: "Fora", adversario: "CD Santa Clara" },
-  { local: "Casa", adversario: "FC Alverca" },
-  { local: "Fora", adversario: "Estrela da Amadora" },
-  { local: "Casa", adversario: "FC Famalicão" },
-  { local: "Fora", adversario: "CD Nacional" },
-  { local: "Casa", adversario: "SC Braga" },
-  { local: "Fora", adversario: "Rio Ave FC" },
-  { local: "Fora", adversario: "Sporting CP" },
-  { local: "Casa", adversario: "FC Arouca" }
-];
-
 function isBigThreeDerby(adversario) {
   if (!adversario) return false;
   const norm = adversario.trim().toLowerCase();
@@ -125,45 +65,18 @@ function createEmptyPaidMap() {
   return Object.fromEntries(PARTICIPANTS.map((p) => [p, false]));
 }
 
-function build34Fixtures(teamName, firstRoundOpponents, startDateStr, specialNotesMap = {}) {
-  const baseDate = new Date(startDateStr);
-  const weekMs = 7 * 24 * 60 * 60 * 1000;
-
-  return Array.from({ length: 34 }, (_, i) => {
-    const isSecondRound = i >= 17;
-    const baseOpp = firstRoundOpponents[i % 17];
-    const local = isSecondRound ? (baseOpp.local === "Casa" ? "Fora" : "Casa") : baseOpp.local;
-    const dateISO = new Date(baseDate.getTime() + i * weekMs).toISOString().slice(0, 10);
-    const jNum = i + 1;
-    const defaultNote = isBigThreeDerby(baseOpp.adversario) ? "Clássico/Derby (1,00 €/golo)" : "";
-
-    return {
-      id: `${teamName.replace(/\s+/g, "")}_J${jNum}`,
-      jornada: `J${jNum}`,
-      data: dateISO,
-      local,
-      adversario: baseOpp.adversario,
-      golos: 0,
-      notas: specialNotesMap[jNum] || defaultNote,
-      paid: createEmptyPaidMap()
-    };
-  });
-}
-
 const DEFAULT_DATA = {
   porto: {
     name: "FC Porto",
-    matches: build34Fixtures("FCPorto", PORTO_17, "2026-08-10")
+    matches: []
   },
   sporting: {
     name: "Sporting CP",
-    matches: build34Fixtures("SportingCP", SPORTING_17, "2026-08-09")
+    matches: []
   },
   benfica: {
     name: "SL Benfica",
-    matches: build34Fixtures("SLBenfica", BENFICA_17, "2026-08-11", {
-      3: "Jogo em atraso - 23/08/2026"
-    })
+    matches: []
   },
   expenses: []
 };
@@ -232,13 +145,11 @@ function formatEuro(val) {
 
 function parseLocalizedDecimal(rawVal) {
   if (typeof rawVal === "number") return rawVal;
-  // Normalize all comma/decimal-like characters (ASCII comma, Arabic comma, fullwidth comma, middle dot, etc.) to "."
   let str = String(rawVal ?? "")
     .trim()
     .replace(/[\s€]/g, "")
     .replace(/[,،٫，·]/g, ".");
 
-  // Handle thousand separators if multiple dots exist (e.g., "1.113.95" -> "1113.95")
   const parts = str.split(".");
   if (parts.length > 2) {
     const dec = parts.pop();
@@ -435,7 +346,7 @@ function renderKPIs(stats) {
       <div class="kpi-card ${key}">
         <div class="kpi-label">${escapeHtml(t.name)}</div>
         <div class="kpi-value">${t.goals} Golos</div>
-        <div class="kpi-sub">${formatEuro(t.perPerson)} / pessoa (${t.totalFixtures} jornadas)</div>
+        <div class="kpi-sub">${formatEuro(t.perPerson)} / pessoa (${t.totalFixtures} jogo(s))</div>
       </div>
     `;
   }).join("");
@@ -529,7 +440,7 @@ function populateJornadaDropdown(team) {
 function renderTeam(teamKey) {
   const team = state.data[teamKey];
   document.getElementById("teamTitle").textContent =
-    `${team.name} — Calendário (${team.matches.length} Jornadas)`;
+    `${team.name} — Jogos e Golos (${team.matches.length})`;
 
   populateJornadaDropdown(team);
 
@@ -562,6 +473,19 @@ function renderTeam(teamKey) {
   const participantHeaders = PARTICIPANTS.map(
     (p) => `<th title="${escapeHtml(p)}">${escapeHtml(getShortHeaderName(p))}</th>`
   ).join("");
+
+  if (team.matches.length === 0) {
+    table.innerHTML = `
+      <tbody>
+        <tr>
+          <td colspan="${9 + PARTICIPANTS.length}" class="empty-state">
+            Ainda não existem jogos registados para ${escapeHtml(team.name)}. Desbloqueie a edição para adicionar jogos.
+          </td>
+        </tr>
+      </tbody>
+    `;
+    return;
+  }
 
   if (filtered.length === 0) {
     table.innerHTML = `
@@ -804,7 +728,7 @@ window.triggerImportJSON = function () {
 
 window.resetDefaults = function () {
   if (!state.isUnlocked) return;
-  if (confirm("Repor todas as 34 jornadas iniciais e limpar despesas?")) {
+  if (confirm("Limpar todos os jogos e despesas registados?")) {
     state.data = hydrateDefaultPayments(structuredClone(DEFAULT_DATA));
     saveData();
   }
@@ -1028,6 +952,12 @@ function initFiltersAndForms() {
     else if (action === "delete-expense") deleteExpense(numIdx);
   });
 
+  // Ensure initial default value for Golos Marcados is 0
+  const mGolosInput = document.getElementById("mGolos");
+  if (mGolosInput) {
+    mGolosInput.value = 0;
+  }
+
   // Add Match Form
   document.getElementById("addMatchForm").addEventListener("submit", (e) => {
     e.preventDefault();
@@ -1035,19 +965,23 @@ function initFiltersAndForms() {
       return;
     }
 
+    const adversario = document.getElementById("mAdversario").value.trim();
+    const rawNotas = document.getElementById("mNotas").value.trim();
+    const defaultNote = isBigThreeDerby(adversario) ? "Clássico/Derby (1,00 €/golo)" : "";
+
     state.data[state.currentTab].matches.push({
       id: Date.now(),
       jornada: document.getElementById("mJornada").value.trim(),
       data: document.getElementById("mData").value,
       local: document.getElementById("mLocal").value,
-      adversario: document.getElementById("mAdversario").value.trim(),
+      adversario,
       golos: Number(document.getElementById("mGolos").value),
-      notas: document.getElementById("mNotas").value.trim(),
+      notas: rawNotas || defaultNote,
       paid: createEmptyPaidMap()
     });
 
     e.target.reset();
-    document.getElementById("mGolos").value = 1;
+    document.getElementById("mGolos").value = 0;
     saveData();
     uiFeedback.haptic("success");
     uiFeedback.showToast("Jogo adicionado com sucesso", "⚽");
@@ -1182,35 +1116,6 @@ function initFiltersAndForms() {
 // ==========================================
 // 11. PWA, ICONS, NETWORK & IOS BANNER
 // ==========================================
-function generateAppIcons() {
-  const appleTouchEl = document.getElementById("appleTouchIcon");
-  const faviconEl = document.getElementById("faviconPng");
-  if (!appleTouchEl && !faviconEl) return;
-
-  const canvas = document.createElement("canvas");
-  canvas.width = 180;
-  canvas.height = 180;
-  const ctx = canvas.getContext("2d");
-
-  ctx.fillStyle = "#0f172a";
-  ctx.fillRect(0, 0, 180, 180);
-
-  const grad = ctx.createRadialGradient(90, 90, 10, 90, 90, 85);
-  grad.addColorStop(0, "rgba(255, 255, 255, 0.14)");
-  grad.addColorStop(1, "rgba(15, 23, 42, 0)");
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 180, 180);
-
-  ctx.font = '112px "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText("⚽", 90, 96);
-
-  const iconDataUrl = canvas.toDataURL("image/png");
-  if (appleTouchEl) appleTouchEl.href = iconDataUrl;
-  if (faviconEl) faviconEl.href = iconDataUrl;
-}
-
 function initIosInstallBanner() {
   const banner = document.getElementById("iosInstallBanner");
   const closeBtn = document.getElementById("closeIosBannerBtn");
@@ -1269,7 +1174,6 @@ function registerServiceWorker() {
 // ==========================================
 // 12. INITIALIZATION
 // ==========================================
-generateAppIcons();
 initAuth();
 initTabsAndSwipe();
 initFiltersAndForms();
