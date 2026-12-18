@@ -400,6 +400,7 @@ function renderSummary(stats) {
           <td style="color:var(--success);font-weight:700">${formatEuro(u.paid)}</td>
           <td style="color:${hasPending ? "var(--danger)" : "var(--muted)"};font-weight:700">${formatEuro(u.pending)}</td>
           <td><strong>|</strong></td>
+          <td></td>
         </tr>
       `;
     })
@@ -417,6 +418,7 @@ function renderSummary(stats) {
         <th>Total Pago</th>
         <th>Em Falta</th>
         <th>|</th>
+        <th></th>
       </tr>
     </thead>
     <tbody>${rows}</tbody>
