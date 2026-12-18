@@ -1,0 +1,17 @@
+{
+  "name": "Só Golos — Liga 1",
+  "short_name": "Só Golos",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "./images/appleTouchIcon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}

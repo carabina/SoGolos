@@ -399,6 +399,7 @@ function renderSummary(stats) {
           <td><strong>|</strong></td>
           <td style="color:var(--success);font-weight:700">${formatEuro(u.paid)}</td>
           <td style="color:${hasPending ? "var(--danger)" : "var(--muted)"};font-weight:700">${formatEuro(u.pending)}</td>
+          <td><strong>|</strong></td>
         </tr>
       `;
     })
@@ -415,6 +416,7 @@ function renderSummary(stats) {
         <th>|</th>
         <th>Total Pago</th>
         <th>Em Falta</th>
+        <th>|</th>
       </tr>
     </thead>
     <tbody>${rows}</tbody>
@@ -1121,19 +1123,40 @@ function initIosInstallBanner() {
   const closeBtn = document.getElementById("closeIosBannerBtn");
   if (!banner || !closeBtn) return;
 
+  const isStandalone = () =>
+    window.navigator.standalone === true ||
+    window.matchMedia("(display-mode: standalone)").matches ||
+    window.matchMedia("(display-mode: fullscreen)").matches ||
+    document.referrer.includes("android-app://");
+
+  // Immediately hide if already running as an installed app
+  if (isStandalone()) {
+    banner.hidden = true;
+    banner.style.display = "none";
+    localStorage.setItem(IOS_BANNER_DISMISS_KEY, "true");
+    return;
+  }
+
   const ua = window.navigator.userAgent;
   const isSafari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
-  const isStandalone =
-    window.navigator.standalone === true ||
-    window.matchMedia("(display-mode: standalone)").matches;
   const isDismissed = localStorage.getItem(IOS_BANNER_DISMISS_KEY) === "true";
 
-  if (isIOSDevice() && isSafari && !isStandalone && !isDismissed) {
+  if (isIOSDevice() && isSafari && !isDismissed) {
     setTimeout(() => {
+      // Re-check standalone right before showing, in case iOS updated matchMedia after load
+      if (isStandalone()) return;
       banner.hidden = false;
       banner.style.display = "flex";
     }, 1500);
   }
+
+  // Hide immediately if display-mode transitions to standalone
+  window.matchMedia("(display-mode: standalone)").addEventListener("change", (e) => {
+    if (e.matches) {
+      banner.hidden = true;
+      banner.style.display = "none";
+    }
+  });
 
   closeBtn.addEventListener("click", () => {
     banner.hidden = true;
@@ -1141,6 +1164,7 @@ function initIosInstallBanner() {
     localStorage.setItem(IOS_BANNER_DISMISS_KEY, "true");
   });
 }
+
 
 function initNetworkStatusPill() {
   const badge = document.getElementById("networkStatus");
