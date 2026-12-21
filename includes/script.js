@@ -185,28 +185,9 @@ async function initSupabaseStore() {
     dbClient = createClient(SO_GOLOS_SUPABASE_URL, SO_GOLOS_SUPABASE_KEY);
     const { data: { user }, error } = await dbClient.auth.getUser();
     if (error && error.name !== "AuthSessionMissingError") console.warn(error);
-    // Everyone loads the published read-only data, even without a session.
-    await loadPublicSupabaseData();
     if (user) await loadSupabaseData(user);
   } catch (err) {
     console.warn("Supabase indisponível. Cache local em leitura:", err);
-  }
-}
-
-async function loadPublicSupabaseData() {
-  if (!dbClient) return;
-  const { data, error } = await dbClient.from("app_state")
-    .select("data").eq("id", 1).maybeSingle();
-  if (error) throw error;
-  if (!data) {
-    console.warn("Ainda não existem dados publicados no Supabase.");
-    return;
-  }
-  // Read-only viewers never receive edit permission or a database revision.
-  if (!state.isUnlocked) {
-    state.data = hydrateDefaultPayments(data.data);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
-    renderAll();
   }
 }
 
@@ -520,9 +501,24 @@ function renderSummary(stats) {
   `;
 }
 
+function jornadaNumber(value) {
+  const match = String(value ?? "").trim().match(/^(?:jornada\s*|j\s*)?(\d+)$/i);
+  return match ? Number(match[1]) : Number.POSITIVE_INFINITY;
+}
+function compareMatches(a, b) {
+  const na = jornadaNumber(a.match.jornada), nb = jornadaNumber(b.match.jornada);
+  if (na !== nb) return na - nb;
+  const ja = String(a.match.jornada ?? ""), jb = String(b.match.jornada ?? "");
+  const j = ja.localeCompare(jb, "pt", { numeric: true, sensitivity: "base" });
+  if (j) return j;
+  const d = String(a.match.data ?? "").localeCompare(String(b.match.data ?? ""));
+  return d || a.originalIdx - b.originalIdx;
+}
+
 function populateJornadaDropdown(team) {
   const select = document.getElementById("filterJornada");
-  const uniqueJornadas = [...new Set(team.matches.map((m) => m.jornada))];
+  const uniqueJornadas = [...new Set(team.matches.map((m) => m.jornada))]
+    .sort((a, b) => jornadaNumber(a) - jornadaNumber(b) || String(a).localeCompare(String(b), "pt", { numeric: true }));
 
   select.innerHTML =
     `<option value="all">Todas as Jornadas (${uniqueJornadas.length})</option>` +
@@ -563,7 +559,7 @@ function renderTeam(teamKey) {
       if (status === "derby" && !isDerby) return false;
 
       return true;
-    });
+    }).sort(compareMatches);
 
   document.getElementById("teamFilterCount").textContent =
     `A mostrar ${filtered.length} de ${team.matches.length} jogos`;
@@ -605,20 +601,22 @@ function renderTeam(teamKey) {
       const isDerby = isBigThreeDerby(m.adversario);
       const cost = Number(m.golos) * rate;
 
+      const allPaid = cost > 0 && PARTICIPANTS.every(p => Boolean(m.paid[p]));
       const userCells = PARTICIPANTS.map((p) => {
         const isPaid = Boolean(m.paid[p]);
-        const label = isPaid ? "Pago" : cost === 0 ? "0,00 €" : "Em falta";
-        const chipClass = isPaid ? "paid" : cost === 0 ? "neutral" : "unpaid";
+        const label = cost === 0 ? "Sem Golos" : isPaid ? "Pago" : "Em falta";
+        const chipClass = cost === 0 ? "neutral" : isPaid ? "paid" : "unpaid";
 
         return `
           <td>
             <span
               class="pay-chip ${chipClass}"
-              data-action="toggle-payment"
+              data-action="${cost > 0 ? "toggle-payment" : ""}"
+                ${cost === 0 ? 'aria-disabled="true"' : ''}
               data-team="${teamKey}"
               data-idx="${mIdx}"
               data-participant="${escapeHtml(p)}"
-              title="${escapeHtml(p)}: clique em modo edição para alternar Pago / Em falta"
+              title="${escapeHtml(p)}: ${cost === 0 ? "Sem golos, sem pagamento" : "Alternar Pago / Em falta em modo edição"}"
             >
               ${label}
             </span>
@@ -647,7 +645,8 @@ function renderTeam(teamKey) {
           ${userCells}
           <td style="text-align:left;color:var(--muted);font-size:0.8rem;">${escapeHtml(m.notas || "—")}</td>
           <td class="edit-only">
-            <button type="button" class="btn btn-danger" data-action="delete-match" data-team="${teamKey}" data-idx="${mIdx}">Apagar</button>
+            <button type="button" class="btn btn-primary" style="width:112px;height:28px;min-height:28px;padding:2px 6px;font-size:0.72rem;line-height:1.1;${cost <= 0 || allPaid ? 'background:#94a3b8;color:#fff;border-color:#94a3b8;opacity:.7;cursor:not-allowed;' : ''}" data-action="pay-all-match" data-team="${teamKey}" data-idx="${mIdx}" ${cost <= 0 || allPaid ? "disabled" : ""}>Pagar Todos</button>
+            <button type="button" class="btn btn-danger" style="width:112px;height:28px;min-height:28px;padding:2px 6px;font-size:0.72rem;line-height:1.1;margin-left:12px" data-action="delete-match" data-team="${teamKey}" data-idx="${mIdx}">Apagar</button>
           </td>
         </tr>
       `;
@@ -762,7 +761,12 @@ function changeGoals(teamKey, matchIdx, delta, targetEl) {
   const match = state.data[teamKey]?.matches[matchIdx];
   if (!match) return;
 
-  match.golos = Math.max(0, Number(match.golos) + delta);
+  const oldGoals = Number(match.golos);
+  if (!Number.isFinite(oldGoals) || !Number.isFinite(delta)) return;
+  const nextGoals = Math.max(0, oldGoals + delta);
+  if (nextGoals === oldGoals) return;
+  match.golos = nextGoals;
+  match.paid = createEmptyPaidMap();
   uiFeedback.haptic("light");
   saveData();
 
@@ -777,8 +781,7 @@ function changeGoals(teamKey, matchIdx, delta, targetEl) {
 function togglePayment(teamKey, matchIdx, participant) {
   if (!state.isUnlocked) return;
   const match = state.data[teamKey]?.matches[matchIdx];
-  if (!match) return;
-
+  if (!match || !PARTICIPANTS.includes(participant) || Number(match.golos) <= 0) return;
   const willBePaid = !match.paid[participant];
   match.paid[participant] = willBePaid;
   uiFeedback.haptic(willBePaid ? "success" : "light");
@@ -788,6 +791,48 @@ function togglePayment(teamKey, matchIdx, participant) {
     `.pay-chip[data-team="${teamKey}"][data-idx="${matchIdx}"][data-participant="${CSS.escape(participant)}"]`
   );
   uiFeedback.animate(updatedChip, "ios-pop");
+}
+
+function payAllMatch(teamKey, matchIdx) {
+  if (!state.isUnlocked || !dbReady || !TEAM_KEYS.includes(teamKey)) return;
+  const match = state.data[teamKey]?.matches[matchIdx];
+  if (!match || Number(match.golos) <= 0) return;
+  const missing = PARTICIPANTS.filter(p => !match.paid?.[p]);
+  if (!missing.length) return;
+  if (!confirm(`Marcar ${missing.length} pagamento(s) como pagos neste jogo?`)) return;
+  if (!match.paid || typeof match.paid !== "object") match.paid = createEmptyPaidMap();
+  missing.forEach(p => { match.paid[p] = true; });
+  saveData();
+  uiFeedback.showToast("Pagamentos marcados como pagos");
+}
+
+function openWhatsAppGroupCharge() {
+  if (!state.isUnlocked) return;
+  const formatDate = value => {
+    const m = String(value ?? "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : (value || "Data por definir");
+  };
+  const debts = PARTICIPANTS.map(participant => {
+    const matches = TEAM_KEYS.flatMap(key => state.data[key].matches
+      .filter(m => Number(m.golos) > 0 && !m.paid?.[participant])
+      .map(match => ({ team: state.data[key].name, match, amount: Number(match.golos) * getMatchGoalRate(match) }))
+    ).sort((a, b) => compareMatches({match:a.match,originalIdx:0},{match:b.match,originalIdx:0}));
+    return { participant, matches, total: matches.reduce((n, item) => n + item.amount, 0) };
+  }).filter(item => item.total > 0.0001);
+  if (!debts.length) { uiFeedback.showToast("Sem pagamentos pendentes"); return; }
+  const summary = debts.map(d => `${d.participant}: ${formatEuro(d.total)}`).join("\n");
+  const detail = debts.map(d => {
+    const lines = d.matches.map(x => `${x.team} | ${x.match.jornada || "Jornada por definir"} | ${formatDate(x.match.data)}: ${formatEuro(x.amount)}`).join("\n");
+    return `*${d.participant}*\n${lines}\n*Em falta: ${formatEuro(d.total)}*`;
+  }).join("\n\n");
+  const message = `Boas, pessoal!\n\n[#] Resumo das dívidas\n${summary}\n\n[*] Detalhe por participante\n\n${detail}\n\nQuando puderem, tratem disso para mantermos a caixa em dia. Obrigado. Abraço!`;
+  const link = document.createElement("a");
+  link.href = `https://api.whatsapp.com/send?text=${encodeURIComponent(message)}`;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
 }
 
 function deleteMatch(teamKey, matchIdx) {
@@ -926,6 +971,8 @@ function initTabsAndSwipe() {
       tabButtons.forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
       state.currentTab = btn.dataset.tab;
+      if (TEAM_KEYS.includes(state.currentTab)) applyMatchDefaults();
+      else if (state.currentTab === "despesas") applyExpenseDefaults();
       renderAll();
       restartActivePanelAnimation();
 
@@ -1007,6 +1054,22 @@ function initTabsAndSwipe() {
   );
 }
 
+function todayLocalISO() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+}
+function applyMatchDefaults() {
+  if (!TEAM_KEYS.includes(state.currentTab)) return;
+  const values = state.data[state.currentTab].matches.map(m => jornadaNumber(m.jornada)).filter(Number.isFinite);
+  document.getElementById("mJornada").value = `J${values.length ? Math.max(...values)+1 : 1}`;
+  document.getElementById("mData").value = todayLocalISO();
+  document.getElementById("mLocal").value = "Casa";
+  document.getElementById("mGolos").value = "0";
+}
+function applyExpenseDefaults() {
+  document.getElementById("eData").value = todayLocalISO();
+}
+
 function initFiltersAndForms() {
   document.getElementById("summaryStatusFilter").addEventListener("change", (e) => {
     state.filters.summaryStatus = e.target.value;
@@ -1047,6 +1110,11 @@ function initFiltersAndForms() {
     renderAll();
   });
 
+  document.getElementById("whatsappGroupChargeBtn")?.addEventListener("click", openWhatsAppGroupCharge);
+  document.querySelectorAll("[data-scroll-table]").forEach(button => button.addEventListener("click", () => {
+    const wrap = document.getElementById(button.dataset.scrollTable)?.closest(".table-wrap");
+    if (wrap) wrap.scrollTo({ left: button.dataset.scrollTo === "end" ? wrap.scrollWidth - wrap.clientWidth : 0, behavior: "smooth" });
+  }));
   // Delegated table click actions
   document.addEventListener("click", (e) => {
     const actionEl = e.target.closest("[data-action]");
@@ -1057,6 +1125,7 @@ function initFiltersAndForms() {
 
     if (action === "change-goals") changeGoals(team, numIdx, Number(delta), actionEl);
     else if (action === "toggle-payment") togglePayment(team, numIdx, participant);
+    else if (action === "pay-all-match") payAllMatch(team, numIdx);
     else if (action === "delete-match") deleteMatch(team, numIdx);
     else if (action === "delete-expense") deleteExpense(numIdx);
   });
@@ -1090,7 +1159,7 @@ function initFiltersAndForms() {
     });
 
     e.target.reset();
-    document.getElementById("mGolos").value = 0;
+    applyMatchDefaults();
     saveData();
     uiFeedback.haptic("success");
     uiFeedback.showToast("Jogo adicionado com sucesso", "⚽");
@@ -1146,6 +1215,7 @@ function initFiltersAndForms() {
     });
 
     e.target.reset();
+    applyExpenseDefaults();
     saveData();
     uiFeedback.haptic("success");
     uiFeedback.showToast("Despesa registada na caixa", "💸");
@@ -1308,6 +1378,7 @@ function registerServiceWorker() {
 initAuth();
 initTabsAndSwipe();
 initFiltersAndForms();
+applyExpenseDefaults();
 initIosInstallBanner();
 initNetworkStatusPill();
 registerServiceWorker();
