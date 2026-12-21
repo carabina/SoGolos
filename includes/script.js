@@ -194,11 +194,9 @@ async function initSupabaseStore() {
 
 async function loadPublicSupabaseData() {
   if (!dbClient) return;
-  const { data, error } = await dbClient.from("app_state")
-    .select("data").eq("id", 1).maybeSingle();
+  const { data, error } = await dbClient.from("app_state").select("data").eq("id", 1).maybeSingle();
   if (error) throw error;
-  if (!data) return;
-  if (!state.isUnlocked) {
+  if (data && !state.isUnlocked) {
     state.data = hydrateDefaultPayments(data.data);
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data)); }
     catch (err) { console.warn("Erro ao atualizar cache local:", err); }
@@ -964,7 +962,7 @@ function initAuth() {
       await loadSupabaseData(data.user);
       authModal.classList.remove("open");
       setUnlocked(true);
-      uiFeedback.showToast("Sessão Supabase iniciada", "🔓");
+      uiFeedback.showToast("Sessão Admin iniciada", "🔓");
     } catch (err) {
       authError.textContent = "Não foi possível autenticar ou carregar dados: " + err.message;
       authError.style.display = "block";

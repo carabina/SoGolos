@@ -79,8 +79,9 @@
         <div class="toolbar-actions">
           <button type="button" id="exportJsonBtn" class="btn btn-outline edit-only" onclick="exportJSON()">⬇️ Exportar JSON</button>
           <button type="button" id="importJsonBtn" class="btn btn-outline edit-only" onclick="triggerImportJSON()">⬆️ Importar JSON</button>
+  <button type="button" id="whatsappGroupChargeBtn" class="btn edit-only" style="background:#16a34a;color:#fff;border-color:#15803d;min-width:40px" aria-label="Preparar cobrança para o grupo WhatsApp" title="Cobrar participantes com valores pendentes no grupo WhatsApp">💬</button>
           <input type="file" id="importJsonInput" accept=".json,application/json" hidden />
-          <button type="button" id="resetDefaultsBtn" class="btn btn-outline edit-only" onclick="resetDefaults()">🗑 Limpar Jogos e Despesas</button>
+          <button type="button" id="resetDefaultsBtn" class="btn btn-danger edit-only" style="color:#fff;background:#dc2626;border-color:#b91c1c" onclick="resetDefaults()">🗑 Limpar jogos/despesas</button>
         </div>
       </div>
 
@@ -93,7 +94,6 @@
             <option value="settled">Sem valores em falta (0,00 €)</option>
           </select>
         </div>
-        <button type="button" id="whatsappGroupChargeBtn" class="btn edit-only" style="background:#16a34a;color:#fff;border-color:#15803d;min-width:40px" aria-label="Preparar cobrança para o grupo WhatsApp" title="Cobrar participantes com valores pendentes no grupo WhatsApp">💬</button>
         <span id="summaryFilterCount" class="filter-count"></span>
       </div>
 
@@ -150,15 +150,15 @@
           <input type="date" id="mData" required />
         </div>
         <div class="form-group">
+          <label for="mAdversario">Adversário</label>
+          <input type="text" id="mAdversario" placeholder="Ex: SC Braga" enterkeyhint="next" required />
+        </div>
+        <div class="form-group">
           <label for="mLocal">Local</label>
           <select id="mLocal">
             <option value="Casa">Casa</option>
             <option value="Fora">Fora</option>
           </select>
-        </div>
-        <div class="form-group">
-          <label for="mAdversario">Adversário</label>
-          <input type="text" id="mAdversario" placeholder="Ex: SC Braga" enterkeyhint="next" required />
         </div>
         <div class="form-group">
           <label for="mGolos">Golos Marcados</label>
@@ -243,15 +243,13 @@
       <form id="authForm">
         <div class="form-group">
           <label for="usernameInput">Email</label>
-          <input type="email" id="usernameInput" autocomplete="username" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next" required />
+          <input type="email" id="usernameInput" inputmode="email" autocomplete="username" spellcheck="false" autocapitalize="none" autocorrect="off" enterkeyhint="next" required />
         </div>
         <div class="form-group">
           <label for="passwordInput">Palavra-passe</label>
           <div style="display:flex;align-items:center;gap:8px">
             <input type="password" id="passwordInput" autocomplete="current-password" enterkeyhint="go" required style="flex:1;min-width:0" />
-            <button type="button" id="togglePasswordVisibility" class="btn btn-outline" aria-label="Mostrar palavra-passe" aria-pressed="false" title="Mostrar palavra-passe" style="min-width:42px;padding:8px" >
-              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path id="passwordEyeSlash" d="M3 3l18 18" style="display:none"/></svg>
-            </button>
+            <button type="button" id="togglePasswordVisibility" class="btn btn-outline" aria-label="Mostrar palavra-passe" aria-pressed="false" title="Mostrar palavra-passe" style="min-width:42px;padding:8px"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path id="passwordEyeSlash" d="M3 3l18 18" style="display:none"/></svg></button>
           </div>
         </div>
         <div id="authError" class="error-msg">Utilizador ou palavra-passe incorretos.</div>
