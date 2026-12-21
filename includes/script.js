@@ -185,9 +185,30 @@ async function initSupabaseStore() {
     dbClient = createClient(SO_GOLOS_SUPABASE_URL, SO_GOLOS_SUPABASE_KEY);
     const { data: { user }, error } = await dbClient.auth.getUser();
     if (error && error.name !== "AuthSessionMissingError") console.warn(error);
+    // Public read works on fresh browsers with no Supabase session.
+    await loadPublicSupabaseData();
+    // Only an authenticated owner can subsequently enable editing.
     if (user) await loadSupabaseData(user);
   } catch (err) {
     console.warn("Supabase indisponível. Cache local em leitura:", err);
+  }
+}
+
+async function loadPublicSupabaseData() {
+  if (!dbClient) return;
+  const { data, error } = await dbClient.from("app_state")
+    .select("data").eq("id", 1).maybeSingle();
+  if (error) throw error;
+  if (!data) {
+    console.warn("O registo público id=1 ainda não existe no Supabase.");
+    return;
+  }
+  // Remote database is authoritative; localStorage is only a read cache.
+  if (!state.isUnlocked) {
+    state.data = hydrateDefaultPayments(data.data);
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data)); }
+    catch (err) { console.warn("Não foi possível atualizar a cache local:", err); }
+    renderAll();
   }
 }
 
