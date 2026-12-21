@@ -1,17 +1,24 @@
 // ==========================================
 // 1. CONFIGURATION & CONSTANTS
 // ==========================================
-const AUTH = {
-  user: "admin",
-  pass: "1234"
-};
+// CONFIGURE: Supabase Dashboard > Project Settings > API Keys.
+// Only use a publishable/anon key, NEVER a secret/service_role key.
+const SO_GOLOS_SUPABASE_URL = "https://qzelhrjaeidxczpxlhah.supabase.co";
+const SO_GOLOS_SUPABASE_KEY = "sb_publishable_TXuwNrqwsaLKoR3xFXJcag_OSbUJC6p";
+const UNSYNCED_BACKUP_KEY = "golosAppData_v4_unsynced_backup";
+let dbClient = null;
+let dbUser = null;
+let dbRevision = null;
+let dbReady = false;
+let dbWriteQueue = Promise.resolve();
+let onSyncLock = () => {};
 
 const STORAGE_KEY = "golosAppData_v4";
 const IOS_BANNER_DISMISS_KEY = "so_golos_ios_banner_dismissed";
 
 const NORMAL_GOAL_RATE = 0.50;
 const DERBY_GOAL_RATE = 1.00;
-const BIG_THREE_KEYWORDS = ["porto", "sporting", "benfica"];
+const TEAM_KEYS = ["porto", "sporting", "benfica"];
 
 const PARTICIPANTS = [
   "Paulo Machado",
@@ -27,8 +34,6 @@ const PARTICIPANTS = [
   "Ricardo Plirú",
   "Flávio"
 ];
-
-const TEAM_KEYS = ["porto", "sporting", "benfica"];
 
 const RED_BALL_IMG = `
   <svg class="red-ball-icon" viewBox="0 0 24 24" aria-label="Valor em falta" role="img">
@@ -54,7 +59,7 @@ const SVG_UNLOCKED = '<path d="M17 9V6a5 5 0 0 0-9.9-1 .999.999 0 1 0 1.98.28A3 
 function isBigThreeDerby(adversario) {
   if (!adversario) return false;
   const norm = adversario.trim().toLowerCase();
-  return BIG_THREE_KEYWORDS.some((club) => norm.includes(club));
+  return TEAM_KEYS.some((club) => norm.includes(club));
 }
 
 function getMatchGoalRate(match) {
@@ -132,9 +137,80 @@ const state = {
 };
 
 function saveData() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
+  // Existing mutation functions remain synchronous. Serialize immutable snapshots
+  // and commit to the server before updating the confirmed local cache.
+  if (!dbReady || !dbClient || !dbUser || !state.isUnlocked) {
+    uiFeedback.showToast("Edição indisponível sem ligação autenticada", "⚠️");
+    return;
+  }
+  const snapshot = structuredClone(state.data);
+  renderAll();
+  dbWriteQueue = dbWriteQueue.then(async () => {
+    if (!dbReady) throw new Error("Sincronização suspensa após falha anterior.");
+    let query;
+    if (dbRevision === null) {
+      query = dbClient.from("app_state").insert({
+        id: 1, owner_id: dbUser.id, data: snapshot, revision: 1
+      }).select("revision");
+    } else {
+      query = dbClient.from("app_state")
+        .update({ data: snapshot, revision: dbRevision + 1, updated_at: new Date().toISOString() })
+        .eq("id", 1).eq("owner_id", dbUser.id).eq("revision", dbRevision)
+        .select("revision");
+    }
+    const { data, error } = await query;
+    if (error) throw error;
+    if (!data || data.length !== 1) throw new Error("Conflito: dados alterados noutro dispositivo.");
+    dbRevision = data[0].revision;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+    localStorage.removeItem(UNSYNCED_BACKUP_KEY);
+  }).catch(err => {
+    // Fail closed: preserve the unsaved version separately; never silently
+    // overwrite the server or pretend it was saved.
+    console.error("Falha na sincronização Supabase:", err);
+    localStorage.setItem(UNSYNCED_BACKUP_KEY, JSON.stringify(snapshot));
+    dbReady = false;
+    onSyncLock();
+    uiFeedback.showToast("Falha ao guardar. Backup local criado; recarregue e verifique os dados.", "⚠️");
+  });
+}
+
+async function initSupabaseStore() {
+  if (SO_GOLOS_SUPABASE_URL.startsWith("YOUR_") || SO_GOLOS_SUPABASE_KEY.startsWith("YOUR_")) {
+    console.warn("Configure a URL e a chave publica Supabase em script.js");
+    return;
+  }
+  try {
+    const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2");
+    dbClient = createClient(SO_GOLOS_SUPABASE_URL, SO_GOLOS_SUPABASE_KEY);
+    const { data: { user }, error } = await dbClient.auth.getUser();
+    if (error && error.name !== "AuthSessionMissingError") console.warn(error);
+    if (user) await loadSupabaseData(user);
+  } catch (err) {
+    console.warn("Supabase indisponível. Cache local em leitura:", err);
+  }
+}
+
+async function loadSupabaseData(user) {
+  dbReady = false;
+  const { data, error } = await dbClient.from("app_state")
+    .select("data, revision, owner_id").eq("id", 1).maybeSingle();
+  if (error) throw error;
+  if (data && data.owner_id !== user.id) throw new Error("Este utilizador não é o proprietário dos dados.");
+  dbUser = user;
+  dbRevision = data ? data.revision : null;
+  if (data) {
+    state.data = hydrateDefaultPayments(data.data);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data));
+  } else {
+    // First migration: local backup is displayed, but only an explicit
+    // authenticated edit creates the first remote row.
+    console.warn("Registo remoto vazio. Confirme o backup local antes da primeira gravação.");
+  }
+  dbReady = true;
   renderAll();
 }
+
 
 // ==========================================
 // 4. FORMATTING & DOMAIN HELPERS
@@ -779,23 +855,33 @@ function initAuth() {
     if (e.target === authModal) authModal.classList.remove("open");
   });
 
-  authForm.addEventListener("submit", (e) => {
+  onSyncLock = () => setUnlocked(false);
+  authForm.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const u = document.getElementById("usernameInput").value.trim();
-    const p = document.getElementById("passwordInput").value;
-
-    if (u === AUTH.user && p === AUTH.pass) {
+    const submit = authForm.querySelector('button[type="submit"]');
+    if (submit.disabled) return;
+    submit.disabled = true;
+    const email = document.getElementById("usernameInput").value.trim();
+    const passwordInput = document.getElementById("passwordInput");
+    try {
+      if (!dbClient) throw new Error("Supabase não configurado ou indisponível.");
+      const { data, error } = await dbClient.auth.signInWithPassword({ email, password: passwordInput.value });
+      if (error) throw error;
+      await loadSupabaseData(data.user);
       authModal.classList.remove("open");
       setUnlocked(true);
-      uiFeedback.haptic("success");
-      uiFeedback.animate(lockBtn, "ios-pop");
-      uiFeedback.showToast("Modo de edição desbloqueado", "🔓");
-    } else {
+      uiFeedback.showToast("Sessão Supabase iniciada", "🔓");
+    } catch (err) {
+      authError.textContent = "Não foi possível autenticar ou carregar dados: " + err.message;
       authError.style.display = "block";
       uiFeedback.haptic("error");
       uiFeedback.animate(modalBox, "ios-shake");
+    } finally {
+      passwordInput.value = "";
+      submit.disabled = false;
     }
   });
+  initSupabaseStore();
 }
 
 // ==========================================

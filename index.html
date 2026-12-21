@@ -15,7 +15,6 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./images/appleTouchIcon.png?v=2" />
   <link rel="icon" type="image/png" sizes="32x32" href="./images/faviconPng.png?v=2" />
   <link rel="manifest" href="./manifest.json" />
-  <link id="faviconPng" rel="icon" type="image/png" sizes="32x32" href="images/faviconPng.png" />
 
   <link rel="stylesheet" href="includes/style.css" />
   <script src="includes/script.js" defer></script>
@@ -81,7 +80,7 @@
           <button type="button" id="exportJsonBtn" class="btn btn-outline edit-only" onclick="exportJSON()">⬇️ Exportar JSON</button>
           <button type="button" id="importJsonBtn" class="btn btn-outline edit-only" onclick="triggerImportJSON()">⬆️ Importar JSON</button>
           <input type="file" id="importJsonInput" accept=".json,application/json" hidden />
-          <button type="button" id="resetDefaultsBtn" class="btn btn-outline edit-only" onclick="resetDefaults()">↺ Repor 34 Jornadas</button>
+          <button type="button" id="resetDefaultsBtn" class="btn btn-outline edit-only" onclick="resetDefaults()">🗑 Limpar Jogos e Despesas</button>
         </div>
       </div>
 
@@ -94,11 +93,16 @@
             <option value="settled">Sem valores em falta (0,00 €)</option>
           </select>
         </div>
+        <button type="button" id="whatsappGroupChargeBtn" class="btn edit-only" style="background:#16a34a;color:#fff;border-color:#15803d;min-width:40px" aria-label="Preparar cobrança para o grupo WhatsApp" title="Cobrar participantes com valores pendentes no grupo WhatsApp">💬</button>
         <span id="summaryFilterCount" class="filter-count"></span>
       </div>
 
       <div class="table-wrap">
         <table id="summaryTable"></table>
+      </div>
+      <div class="table-scroll-actions" style="display:flex;justify-content:flex-end;gap:12px;margin-top:8px;padding-right:8px;padding-bottom:8px">
+        <button type="button" class="btn btn-outline" data-scroll-table="summaryTable" data-scroll-to="start" aria-label="Ir para o início da tabela" title="Início da tabela">&lt;</button>
+        <button type="button" class="btn btn-outline" data-scroll-table="summaryTable" data-scroll-to="end" aria-label="Ir para o fim da tabela" title="Fim da tabela">&gt;</button>
       </div>
     </section>
 
@@ -170,6 +174,10 @@
       <div class="table-wrap">
         <table id="teamTable"></table>
       </div>
+      <div class="table-scroll-actions" style="display:flex;justify-content:flex-end;gap:12px;margin-top:8px;padding-right:8px;padding-bottom:8px">
+        <button type="button" class="btn btn-outline" data-scroll-table="teamTable" data-scroll-to="start" aria-label="Ir para o início da tabela" title="Início da tabela">&lt;</button>
+        <button type="button" class="btn btn-outline" data-scroll-table="teamTable" data-scroll-to="end" aria-label="Ir para o fim da tabela" title="Fim da tabela">&gt;</button>
+      </div>
     </section>
 
     <section id="view-despesas" class="panel" hidden>
@@ -202,6 +210,10 @@
 
       <div class="table-wrap">
         <table id="expensesTable"></table>
+      </div>
+      <div class="table-scroll-actions" style="display:flex;justify-content:flex-end;gap:12px;margin-top:8px;padding-right:8px;padding-bottom:8px">
+        <button type="button" class="btn btn-outline" data-scroll-table="expensesTable" data-scroll-to="start" aria-label="Ir para o início da tabela" title="Início da tabela">&lt;</button>
+        <button type="button" class="btn btn-outline" data-scroll-table="expensesTable" data-scroll-to="end" aria-label="Ir para o fim da tabela" title="Fim da tabela">&gt;</button>
       </div>
     </section>
   </main>
