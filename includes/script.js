@@ -185,9 +185,7 @@ async function initSupabaseStore() {
     dbClient = createClient(SO_GOLOS_SUPABASE_URL, SO_GOLOS_SUPABASE_KEY);
     const { data: { user }, error } = await dbClient.auth.getUser();
     if (error && error.name !== "AuthSessionMissingError") console.warn(error);
-    // Public read works on fresh browsers with no Supabase session.
     await loadPublicSupabaseData();
-    // Only an authenticated owner can subsequently enable editing.
     if (user) await loadSupabaseData(user);
   } catch (err) {
     console.warn("Supabase indisponível. Cache local em leitura:", err);
@@ -199,15 +197,11 @@ async function loadPublicSupabaseData() {
   const { data, error } = await dbClient.from("app_state")
     .select("data").eq("id", 1).maybeSingle();
   if (error) throw error;
-  if (!data) {
-    console.warn("O registo público id=1 ainda não existe no Supabase.");
-    return;
-  }
-  // Remote database is authoritative; localStorage is only a read cache.
+  if (!data) return;
   if (!state.isUnlocked) {
     state.data = hydrateDefaultPayments(data.data);
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data)); }
-    catch (err) { console.warn("Não foi possível atualizar a cache local:", err); }
+    catch (err) { console.warn("Erro ao atualizar cache local:", err); }
     renderAll();
   }
 }
@@ -927,6 +921,11 @@ function initAuth() {
     } else {
       authError.style.display = "none";
       authForm.reset();
+      passwordField.type = "password";
+      eyeButton?.setAttribute("aria-pressed", "false");
+      eyeButton?.setAttribute("aria-label", "Mostrar palavra-passe");
+      eyeButton.title = "Mostrar palavra-passe";
+      document.getElementById("passwordEyeSlash").style.display = "none";
       authModal.classList.add("open");
       document.getElementById("usernameInput").focus();
     }
@@ -941,6 +940,16 @@ function initAuth() {
   });
 
   onSyncLock = () => setUnlocked(false);
+  const eyeButton = document.getElementById("togglePasswordVisibility");
+  const passwordField = document.getElementById("passwordInput");
+  eyeButton?.addEventListener("click", () => {
+    const show = passwordField.type === "password";
+    passwordField.type = show ? "text" : "password";
+    eyeButton.setAttribute("aria-pressed", String(show));
+    eyeButton.setAttribute("aria-label", show ? "Ocultar palavra-passe" : "Mostrar palavra-passe");
+    eyeButton.title = show ? "Ocultar palavra-passe" : "Mostrar palavra-passe";
+    document.getElementById("passwordEyeSlash").style.display = show ? "" : "none";
+  });
   authForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     const submit = authForm.querySelector('button[type="submit"]');
