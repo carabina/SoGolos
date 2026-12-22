@@ -411,6 +411,11 @@ function renderKPIs(stats) {
   const caixaColor = stats.totalInCaixa >= 0 ? "var(--success)" : "var(--danger)";
 
   financeKpiGrid.innerHTML = `
+    <div class="kpi-card caixa">
+      <div class="kpi-label">Total € em Caixa</div>
+      <div class="kpi-value" style="color:${caixaColor}">${formatEuro(stats.totalInCaixa)}</div>
+      <div class="kpi-sub">Total € Pagos − Total € Gastos</div>
+    </div>
     <div class="kpi-card pagos">
       <div class="kpi-label">Total € Pagos</div>
       <div class="kpi-value" style="color:var(--accent)">${formatEuro(stats.totalPaidEur)}</div>
@@ -420,11 +425,6 @@ function renderKPIs(stats) {
       <div class="kpi-label">Total € Gastos</div>
       <div class="kpi-value" style="color:var(--danger)">− ${formatEuro(stats.totalExpensesEur)}</div>
       <div class="kpi-sub">${state.data.expenses.length} despesa(s) registada(s)</div>
-    </div>
-    <div class="kpi-card caixa">
-      <div class="kpi-label">Total € em Caixa</div>
-      <div class="kpi-value" style="color:${caixaColor}">${formatEuro(stats.totalInCaixa)}</div>
-      <div class="kpi-sub">Total € Pagos − Total € Gastos</div>
     </div>
   `;
 
