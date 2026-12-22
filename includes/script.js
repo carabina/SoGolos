@@ -1400,6 +1400,37 @@ function registerServiceWorker() {
   }
 }
 
+function hideAppLoader() {
+  const loader = document.getElementById('appLoader');
+  if (!loader) return;
+  loader.classList.add('fade-out');
+  setTimeout(() => loader.remove(), 350);
+}
+
+async function initApp() {
+  // Minimum timer (800ms) so the transition feels smooth and deliberate
+  const minTimer = new Promise((resolve) => setTimeout(resolve, 800));
+
+  // Safety fallback: force-hide after 8 seconds if Supabase is slow/offline
+  const safetyTimeout = setTimeout(hideAppLoader, 8000);
+
+  try {
+    // Wait for BOTH your Supabase fetch function and the minimum timer
+    await Promise.all([
+      loadDataFromSupabase(), // <-- Replace with your actual Supabase fetch function name
+      minTimer
+    ]);
+  } catch (error) {
+    console.error('Erro ao carregar dados do Supabase:', error);
+  } finally {
+    clearTimeout(safetyTimeout);
+    hideAppLoader();
+  }
+}
+
+// Start loading as soon as the DOM is ready
+document.addEventListener('DOMContentLoaded', initApp);
+
 // ==========================================
 // 12. INITIALIZATION
 // ==========================================
